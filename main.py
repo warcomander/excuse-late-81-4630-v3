@@ -1,48 +1,55 @@
-#!/usr/bin/env python3
-"""Write the excuse line for the make.fun one-line contest.
-
-The scene: at 8:12 the speaker waves at a man outside Boots, holds
-the door for him, and only then realises the man was his own
-reflection. One line, exactly 120 characters, inside the
-competition's published 120-character gate.
-
-Running this file writes that line, with no trailing newline, to
-entry.txt in the output folder and verifies the bytes on disk.
-Standard library only; no input, no network, deterministic output.
+"""Entry writer for the funniest one-line excuse competition.
+Keep one excuse line, prove it fits the rules, write it out
+exactly, then read it back and compare byte for byte.
 """
-
 import os
+import sys
 from pathlib import Path
 
+# A door held open for nobody at all is hard to explain in a
+# meeting, which is exactly the point of this excuse.
 EXCUSE = (
-    "Sorry I'm late \u2014 at 8:12 I waved at a man outside Boots, "
+    "Sorry I'm late — at 8:12 I waved at a man outside Boots, "
     "held the door for him, then realised the man was my reflection."
 )
-MAX_CHARS = 120
+MAX_LENGTH = 120
+OUTPUT_NAME = "entry.txt"
 
+def validate(line: str) -> None:
+    """Raise ValueError unless the line obeys the one-line rules."""
+    if not 1 <= len(line) <= MAX_LENGTH:
+        raise ValueError(f"excuse must be 1..{MAX_LENGTH} chars, got {len(line)}")
+    if "\n" in line or "\r" in line:
+        raise ValueError("excuse must be a single line")
 
 def output_dir() -> Path:
-    chosen = os.environ.get("MAKEFUN_OUTPUT_DIR") or os.environ.get(
-        "OUTPUT_DIR"
-    )
-    return Path(chosen) if chosen else Path("/output")
+    """Pick the output folder from the environment, else /output."""
+    for name in ("MAKEFUN_OUTPUT_DIR", "OUTPUT_DIR"):
+        value = os.environ.get(name, "").strip()
+        if value:
+            return Path(value)
+    return Path("/output")
 
+def write_entry(folder: Path, line: str) -> Path:
+    """Write the line to entry.txt with no trailing newline."""
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / OUTPUT_NAME
+    target.write_bytes(line.encode("utf-8"))
+    return target
+
+def verify(path: Path, line: str) -> None:
+    """Read the file back and demand an exact byte match."""
+    if path.read_bytes() != line.encode("utf-8"):
+        raise ValueError("verification failed: file bytes differ")
 
 def main() -> int:
-    # The reflection gets the door held for him; the gate gets checked first.
-    # Gate first: the contest judges nothing over 120 characters,
-    # so refuse to write a line that would fail before judging.
-    if not 1 <= len(EXCUSE) <= MAX_CHARS or "\n" in EXCUSE:
-        raise SystemExit("excuse breaks the one-line 120-char gate")
-    folder = output_dir()
-    folder.mkdir(parents=True, exist_ok=True)
-    target = folder / "entry.txt"
-    target.write_bytes(EXCUSE.encode("utf-8"))
-    if target.read_bytes() != EXCUSE.encode("utf-8"):
-        raise SystemExit("entry.txt bytes do not match the excuse")
-    print(f"entry.txt written: {len(EXCUSE)} characters")
+    """Validate, write, verify, and print a short summary."""
+    validate(EXCUSE)
+    path = write_entry(output_dir(), EXCUSE)
+    verify(path, EXCUSE)
+    print(f"wrote {path} ({len(EXCUSE)} characters, no trailing newline)")
+    print(EXCUSE)
     return 0
 
-
 if __name__ == "__main__":
-    raise SystemExit(main())
+    sys.exit(main())
