@@ -29,6 +29,7 @@ def output_dir() -> Path:
 
 
 def main() -> int:
+    # The reflection gets the door held for him; the gate gets checked first.
     # Gate first: the contest judges nothing over 120 characters,
     # so refuse to write a line that would fail before judging.
     if not 1 <= len(EXCUSE) <= MAX_CHARS or "\n" in EXCUSE:
